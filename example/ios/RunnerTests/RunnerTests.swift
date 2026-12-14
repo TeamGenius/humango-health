@@ -732,4 +732,102 @@ class FormatMetadataTests: XCTestCase {
     let out = formatMetadata(metadata: ["SomethingElse": "x"])
     XCTAssertTrue(out.isEmpty)
   }
+
+  // HealthKit stores the indoor flag as a boxed BOOL (NSNumber).
+  func testFormatMetadata_indoorWorkoutTrue_emittedAsIndoorWorkoutTrue() {
+    let out = formatMetadata(metadata: [HKMetadataKeyIndoorWorkout: NSNumber(value: true)])
+    XCTAssertEqual(out["INDOOR_WORKOUT"] as? Bool, true)
+  }
+
+  func testFormatMetadata_indoorWorkoutFalse_emittedAsIndoorWorkoutFalse() {
+    let out = formatMetadata(metadata: [HKMetadataKeyIndoorWorkout: false])
+    XCTAssertEqual(out["INDOOR_WORKOUT"] as? Bool, false)
+  }
+
+  func testFormatMetadata_noIndoorWorkout_noIndoorWorkoutKey() {
+    let out = formatMetadata(metadata: ["WorkoutName": "Run"])
+    XCTAssertNil(out["INDOOR_WORKOUT"])
+  }
+
+  func testFormatMetadata_indoorWorkoutNotANumber_dropped() {
+    let out = formatMetadata(metadata: [HKMetadataKeyIndoorWorkout: "yes"])
+    XCTAssertTrue(out.isEmpty)
+  }
+}
+
+// MARK: - heartRateSourceName Tests
+
+class HeartRateSourceNameTests: XCTestCase {
+
+  // HealthKit rejects a device whose fields are all nil, so every test device has a manufacturer.
+  private func device(_ name: String?) -> HKDevice {
+    HKDevice(name: name, manufacturer: "Acme", model: nil, hardwareVersion: nil, firmwareVersion: nil,
+             softwareVersion: nil, localIdentifier: nil, udiDeviceIdentifier: nil)
+  }
+
+  private func sample(_ identifier: HKQuantityTypeIdentifier = .heartRate, device: HKDevice?) -> HKQuantitySample {
+    let unit: HKUnit
+    if identifier == .heartRate {
+      unit = .count().unitDivided(by: .minute())
+    } else {
+      unit = .count()
+    }
+    let now = Date()
+    return HKQuantitySample(type: HKQuantityType(identifier), quantity: HKQuantity(unit: unit, doubleValue: 140),
+                            start: now, end: now, device: device, metadata: nil)
+  }
+
+  func testOneDevice_returnsItsName() {
+    let watch = device("Apple Watch")
+    XCTAssertEqual(heartRateSourceName(samples: [sample(device: watch), sample(device: watch)]), "Apple Watch")
+  }
+
+  func testMixedDevices_returnsTheOneWithMostSamples() {
+    let watch = device("Apple Watch")
+    let strap = device("Polar H10 1A2B3C4D")
+    let samples = [sample(device: strap), sample(device: watch), sample(device: strap)]
+    XCTAssertEqual(heartRateSourceName(samples: samples), "Polar H10 1A2B3C4D")
+  }
+
+  func testTie_returnsTheNameThatSortsFirst() {
+    let samples = [sample(device: device("Polar H10")), sample(device: device("Apple Watch"))]
+    XCTAssertEqual(heartRateSourceName(samples: samples), "Apple Watch")
+  }
+
+  // The HumanGO watch app saves a strap's samples without a device.
+  func testMostSamplesUnnamed_returnsNil() {
+    let samples = [sample(device: nil), sample(device: device(nil)), sample(device: device("Apple Watch"))]
+    XCTAssertNil(heartRateSourceName(samples: samples))
+  }
+
+  func testNoSamples_returnsNil() {
+    XCTAssertNil(heartRateSourceName(samples: []))
+  }
+
+  func testOtherSampleTypes_ignored() {
+    let samples = [sample(.stepCount, device: device("iPhone")), sample(.stepCount, device: device("iPhone")),
+                   sample(device: device("Apple Watch"))]
+    XCTAssertEqual(heartRateSourceName(samples: samples), "Apple Watch")
+  }
+
+  func testFormatMetadata_heartRateSource_emittedAsHeartRateSource() {
+    let out = formatMetadata(metadata: ["heartRateSource": "Apple Watch"])
+    XCTAssertEqual(out["HEART_RATE_SOURCE"] as? String, "Apple Watch")
+  }
+
+  // The keys reach the uploaded JSON as booleans and strings.
+  func testToJson_carriesIndoorFlagAndHeartRateSource() throws {
+    let workout = HuWorkout(
+      distance: nil, duration: 1800, sport: .running, start_time: Date(), routeData: .empty(),
+      deviceActivityId: "ABC", statistics: [:], events: nil, workoutActivities: nil,
+      metadata: [HKMetadataKeyIndoorWorkout: NSNumber(value: true), "heartRateSource": "Apple Watch"]
+    )
+    let data = try XCTUnwrap(workout.toJson())
+    let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let metadata = try XCTUnwrap(json["metadata"] as? [String: Any])
+    XCTAssertEqual(metadata["INDOOR_WORKOUT"] as? Bool, true)
+    XCTAssertEqual(metadata["HEART_RATE_SOURCE"] as? String, "Apple Watch")
+    let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+    XCTAssertTrue(text.contains("\"INDOOR_WORKOUT\":true"))
+  }
 }
