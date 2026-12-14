@@ -303,6 +303,8 @@ func formatMetadata(metadata: [String: Any]?) -> [String: Any] {
         // IANA name of where the workout was recorded; the backend derives its UTC offset from it.
         case HKMetadataKeyTimeZone:
             if let name = value as? String { out["TIMEZONE"] = name }
+        case HKMetadataKeyIndoorWorkout:
+            if let indoor = value as? NSNumber { out["INDOOR_WORKOUT"] = indoor.boolValue }
         case "FeedbackRpe":        out["FEEDBACK_RPE"]          = value as? Int    ?? -1
         case "FeedbackMood":       out["FEEDBACK_MOOD"]         = value as? Int    ?? -1
         case "WorkoutName":        out["WORKOUT_NAME"]          = value as? String ?? ""
@@ -317,6 +319,7 @@ func formatMetadata(metadata: [String: Any]?) -> [String: Any] {
         case "isUserEnteredWorkout": out["IS_USER_ENTERED_WORKOUT"] = value as? Bool   ?? false
         case "scheduledWorkoutId":  out["SCHEDULED_WORKOUT_ID"]   = value as? String ?? ""
         case "HumanGoStrengthLog": out["strength_log"]          = value as? String // watch's JSON; a non-string sets nil, so is dropped
+        case "heartRateSource":    out["HEART_RATE_SOURCE"]     = value as? String
         default: break
         }
         if #available(iOS 16.0, *) {
@@ -326,6 +329,23 @@ func formatMetadata(metadata: [String: Any]?) -> [String: Any] {
         }
     }
     return out
+}
+
+// MARK: - Heart-rate source
+
+/// Name of the device that recorded most of the workout's heart-rate samples, or nil when Health does not
+/// name it: no samples, or most samples have no device (the HumanGO watch app saves a strap's samples without one).
+func heartRateSourceName(samples: [HKQuantitySample]) -> String? {
+    var counts: [String: Int] = [:]
+    for sample in samples where sample.quantityType.identifier == HKQuantityTypeIdentifier.heartRate.rawValue {
+        counts[sample.device?.name ?? "", default: 0] += 1
+    }
+    let top = counts.max { a, b in
+        if a.value != b.value { return a.value < b.value }
+        return a.key > b.key // on a tie the name that sorts first wins, so the result is stable
+    }
+    guard let name = top?.key, !name.isEmpty else { return nil }
+    return name
 }
 
 // MARK: - Enum name helpers
