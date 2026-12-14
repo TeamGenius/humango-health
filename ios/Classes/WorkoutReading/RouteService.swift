@@ -314,6 +314,8 @@ class RouteService {
             dictMetaData["iosVersion"] = ProcessInfo.processInfo.operatingSystemVersionString
             // Backend reads this first to classify the activity origin (HUMANGO | APPLE | KEMTAI).
             dictMetaData["activityOrigin"] = HuActivityOrigin.apple
+            // The backend classes the heart-rate sensor from this name; nil also drops any value already there.
+            dictMetaData["heartRateSource"] = heartRateSourceName(samples: series.flatMap { $0 })
             // Stamp isUserEnteredWorkout — backend uses this to decide how to handle the workout.
             // HKWasUserEntered is stored as an ObjC BOOL boxed in NSNumber; in Swift's [String:Any]
             // it may surface as NSNumber or Bool depending on the runtime path, so try both.
