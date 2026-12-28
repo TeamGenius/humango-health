@@ -1,3 +1,15 @@
+## Unreleased
+
+### Changes
+
+#### Workout metadata: indoor flag and heart-rate source
+
+`formatMetadata` now maps the HealthKit workout key `HKMetadataKeyIndoorWorkout` to `INDOOR_WORKOUT` (`true` or `false`); a workout without the key has no `INDOOR_WORKOUT`. The HumanGO watch app and phone app already write the key; the backend does not read `INDOOR_WORKOUT` yet.
+
+Each workout's metadata now also carries `HEART_RATE_SOURCE`: the name of the device that recorded most of its heart-rate samples (for example `Apple Watch`). The backend classes the sensor from it (HB-14913). The key is left out when Health names no device for most samples: the HumanGO watch app saves a Bluetooth strap's samples without one. Other metadata mappings are unchanged.
+
+---
+
 ## 1.0.27 — 2026-11-25
 
 ### Changes
