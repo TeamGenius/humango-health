@@ -344,6 +344,8 @@ final class WorkoutService: AppLifecycleObserver {
             return
         }
 
+        if SourceExclusion.shouldDrop(workout, dataType: "workout") { return }
+
         let deviceId = workout.uuid.uuidString
         let ageSinceEnd = Date().timeIntervalSince(workout.endDate)
         let ageMinutes = Int(ageSinceEnd / 60)

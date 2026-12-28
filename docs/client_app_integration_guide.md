@@ -61,6 +61,9 @@ flowchart TB
 5. **Uploads are host-owned**  
    While suspended, use **`URLSession`** (or similar) from the delegate implementation if you cannot wait for Dart.
 
+6. **Set excluded sources on every launch, before monitoring starts**  
+   To ignore data written by certain apps, assign their bundle IDs to **`HumangoHealthPlugin.excludedSourceBundleIds`** (Swift). The library does **not** persist the list and **`logout()`** does not clear it, so set it at each cold start, also when iOS launches the app in the background. Empty by default: nothing is excluded.
+
 ---
 
 ## 3. Recommended app structure

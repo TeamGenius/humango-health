@@ -269,7 +269,8 @@ final class HealthMetricMonitor: AppLifecycleObserver {
             let result = try await desc.result(for: healthStore)
             anchor = result.newAnchor
 
-            let samples = result.addedSamples
+            let samples = SourceExclusion.allowed(result.addedSamples, dataType: metricType.key)
+            if samples.isEmpty && !result.addedSamples.isEmpty { return }
             debugPrint("[Humango] HealthMetricMonitor(\(metricType.key)): fetchAndDeliverCurrentDay — found \(samples.count) sample(s)")
 
             let unit = metricType.unit

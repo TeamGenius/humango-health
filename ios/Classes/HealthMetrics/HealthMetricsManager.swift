@@ -427,17 +427,24 @@ public class HealthMetricsManager: NSObject {
         let unit      = metricType.unit
         let unitLabel = metricType.unitLabel
 
-        let predicate = HKQuery.predicateForSamples(
+        let datePredicate = HKQuery.predicateForSamples(
             withStart: startDate,
             end: endDate,
             options: .strictStartDate
         )
+        let predicate = limit == HKObjectQueryNoLimit
+            ? datePredicate
+            : try await SourceExclusion.excludingSources(
+                from: datePredicate,
+                sampleType: quantityType,
+                healthStore: healthStore
+            )
         let sortDescriptor = NSSortDescriptor(
             key: HKSampleSortIdentifierStartDate,
             ascending: ascending
         )
 
-        let samples = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[HKQuantitySample], Error>) in
+        let fetchedSamples = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[HKQuantitySample], Error>) in
             let query = HKSampleQuery(
                 sampleType: quantityType,
                 predicate: predicate,
@@ -452,6 +459,8 @@ public class HealthMetricsManager: NSObject {
             }
             healthStore.execute(query)
         }
+
+        let samples = SourceExclusion.allowed(fetchedSamples, dataType: metricType.key)
 
         // For metrics that require Apple-source filtering (HRV, resting HR), prefer
         // samples from Apple-platform sources (com.apple.health prefix — Apple Watch

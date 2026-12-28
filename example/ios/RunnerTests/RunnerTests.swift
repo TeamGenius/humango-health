@@ -831,3 +831,87 @@ class HeartRateSourceNameTests: XCTestCase {
     XCTAssertTrue(text.contains("\"INDOOR_WORKOUT\":true"))
   }
 }
+
+// MARK: - SourceExclusion Tests
+
+class SourceExclusionTests: XCTestCase {
+
+  override func tearDown() {
+    HumangoHealthPlugin.excludedSourceBundleIds = []
+    super.tearDown()
+  }
+
+  private func bodyMass(kilograms: Double) -> HKQuantitySample {
+    HKQuantitySample(
+      type: HKQuantityType(.bodyMass),
+      quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: kilograms),
+      start: Date(),
+      end: Date()
+    )
+  }
+
+  func testIsExcluded_emptyList_excludesNothing() {
+    XCTAssertFalse(SourceExclusion.isExcluded("com.garmin.connect.mobile"))
+  }
+
+  func testIsExcluded_exactIdAnyCaseAndComponents() {
+    HumangoHealthPlugin.excludedSourceBundleIds = [
+      "com.garmin.connect.mobile", "com.WahooFitness.Training",
+    ]
+    XCTAssertTrue(SourceExclusion.isExcluded("com.garmin.connect.mobile"))
+    XCTAssertTrue(SourceExclusion.isExcluded("com.garmin.connect.mobile.watchkitapp"))
+    XCTAssertTrue(SourceExclusion.isExcluded("COM.wahoofitness.training"))
+  }
+
+  func testIsExcluded_otherSources_areAllowed() {
+    HumangoHealthPlugin.excludedSourceBundleIds = [
+      "fi.polar.polarflow", "com.sram.hammerhead.companion", "com.garmin.connect.mobile",
+    ]
+    for bundleId in [
+      "com.apple.health", "com.apple.health.0A1B2C3D-0000-0000-0000-000000000000",
+      "com.strava.stravaride", "com.sram.armyknife", "com.polarsteps.Polarsteps",
+      "com.garmin.connect.mobileextra", "com.garmin.connect", "",
+    ] {
+      XCTAssertFalse(SourceExclusion.isExcluded(bundleId), bundleId)
+    }
+  }
+
+  func testBundleIds_blankEntries_areIgnored() {
+    HumangoHealthPlugin.excludedSourceBundleIds = ["", "  ", " com.example.app \n"]
+    XCTAssertEqual(HumangoHealthPlugin.excludedSourceBundleIds, ["com.example.app"])
+    XCTAssertFalse(SourceExclusion.isExcluded("com.apple.health"))
+  }
+
+  func testLogout_keepsTheList() {
+    HumangoHealthPlugin.excludedSourceBundleIds = ["com.example.app"]
+    HumangoHealthPlugin().logout()
+    XCTAssertEqual(HumangoHealthPlugin.excludedSourceBundleIds, ["com.example.app"])
+  }
+
+  func testShouldDrop_onlyExcludedSources() {
+    HumangoHealthPlugin.excludedSourceBundleIds = ["com.garmin.connect.mobile"]
+    XCTAssertTrue(
+      SourceExclusion.shouldDrop(bundleId: "com.garmin.connect.mobile", dataType: "weight"))
+    XCTAssertFalse(SourceExclusion.shouldDrop(bundleId: "com.apple.health", dataType: "weight"))
+  }
+
+  // A sample that was never saved has no source.
+  func testAllowed_samplesWithoutASource_areKept() {
+    HumangoHealthPlugin.excludedSourceBundleIds = [HKSource.default().bundleIdentifier]
+    let samples = [bodyMass(kilograms: 70), bodyMass(kilograms: 71)]
+    XCTAssertEqual(SourceExclusion.allowed(samples, dataType: "weight"), samples)
+  }
+
+  func testPredicate_excludedSources_isAcceptedByHealthKitAndRejectsTheirSamples() {
+    let sample = bodyMass(kilograms: 70)
+    let base = HKQuery.predicateForSamples(withStart: .distantPast, end: nil, options: [])
+    XCTAssertEqual(SourceExclusion.predicate(base, excluding: []), base)
+
+    let narrowed = SourceExclusion.predicate(base, excluding: [HKSource.default()])
+    // HealthKit validates the predicate when the query is created.
+    _ = HKSampleQuery(
+      sampleType: sample.sampleType, predicate: narrowed, limit: 1, sortDescriptors: nil
+    ) { _, _, _ in }
+    XCTAssertNotEqual(narrowed, base)
+  }
+}

@@ -575,7 +575,7 @@ public class SleepDataManager: NSObject, AppLifecycleObserver {
                     default:                 stage = "unknown(\(s.value))"
                     }
                 }
-                cont.resume(returning: samples)
+                cont.resume(returning: SourceExclusion.allowed(samples, dataType: "sleep"))
             }
             healthStore.execute(q)
         }
