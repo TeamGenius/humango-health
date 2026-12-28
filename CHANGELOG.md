@@ -1,6 +1,17 @@
-## Unreleased
+## 1.0.28 — 2026-12-28
 
 ### Changes
+
+#### Exclude HealthKit sources by bundle ID
+
+`HumangoHealthPlugin.excludedSourceBundleIds` takes the bundle IDs of apps whose HealthKit data the host app does not want. Their samples are dropped as they are read, on demand and in background monitoring, for workouts, sleep and every health metric. An ID also covers its components (`com.example.app` covers `com.example.app.watchkitapp`); case is ignored.
+
+- Sleep: excluded samples are dropped before the source for the night is picked, so another source can still win.
+- HRV and resting heart rate: the fallback to non-Apple sources no longer reaches an excluded source.
+- "Latest" queries return the newest sample from a source that is not excluded.
+- A background change that contains only excluded samples is not delivered to the delegate.
+
+The list is empty by default, so behaviour is unchanged until the host sets it. It is not persisted: set it on every launch before monitoring starts. `logout()` keeps it.
 
 #### Workout metadata: indoor flag and heart-rate source
 

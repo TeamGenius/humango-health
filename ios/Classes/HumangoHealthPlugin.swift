@@ -9,6 +9,19 @@ public class HumangoHealthPlugin: NSObject, FlutterPlugin {
   /// Set this after the user logs in (e.g. from `UserSessionChannel`).
   public static var delegate: HumangoHealthDataDelegate?
 
+  /// Bundle IDs of apps whose HealthKit samples are never read or delivered:
+  /// workouts, sleep and every health metric, on demand and in the background.
+  ///
+  /// An ID also covers its components (`com.example.app` covers
+  /// `com.example.app.watchkitapp`). Case is ignored. Empty by default.
+  ///
+  /// The list is not persisted: set it on every launch, before any monitoring
+  /// starts. `logout()` keeps it.
+  public static var excludedSourceBundleIds: [String] {
+      get { SourceExclusion.bundleIds }
+      set { SourceExclusion.bundleIds = newValue }
+  }
+
   private let workoutReadChannel = WorkoutServiceChannel.shared
 
   // MARK: - Background Monitoring

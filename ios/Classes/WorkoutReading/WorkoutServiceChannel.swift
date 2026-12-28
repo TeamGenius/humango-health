@@ -102,6 +102,7 @@ public class WorkoutServiceChannel: NSObject {
                     debugPrint("Read Workouts: Skipping incomplete workout: \(workout.uuid.uuidString)")
                     continue
                 }
+                if SourceExclusion.shouldDrop(workout, dataType: "workout") { continue }
                 
                 // Process workout with route data
                 do {
@@ -411,6 +412,7 @@ public class WorkoutServiceChannel: NSObject {
                 guard workout.endDate > workout.startDate else {
                     continue
                 }
+                if SourceExclusion.shouldDrop(workout, dataType: "workout") { continue }
                 if let huWorkout = try? await processWorkout(workout),
                    let jsonData = huWorkout.toJson(),
                    let jsonString = String(data: jsonData, encoding: .utf8) {
